@@ -1,103 +1,193 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Doubt Scan</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ds-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
 <style>
-:root{--bg:#0b0f14;--card:#121923;--line:#223042;--tx:#e6edf5;--mut:#8ba0b5;--ok:#3ddc97;--warn:#ffb84d;--bad:#ff5d6c;--acc:#5ab0ff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif}
-main{max-width:1100px;margin:auto;padding:24px}h1{margin:0;font-size:28px;letter-spacing:.08em}
-.sub{color:var(--mut);margin:2px 0 20px}.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
-h2{margin:0 0 10px;font-size:12px;letter-spacing:.14em;color:var(--mut);font-weight:600}
-.big{font-size:34px;font-weight:700}.mut{color:var(--mut)}.row{display:flex;justify-content:space-between;gap:12px}
-input[type=range]{width:100%;accent-color:var(--acc)}select{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px}
-.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;display:flex}.bar i{display:block;height:100%}
-table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line);font-size:13px}
-.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;margin:1px 3px 1px 0;background:#1d2a3a}
-.pill.hit{background:#14452f;color:var(--ok)}.tag{font-size:11px;padding:2px 8px;border-radius:5px;font-weight:700}
-.auto{background:#14452f;color:var(--ok)}.flag{background:#4a3410;color:var(--warn)}
-.scan{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-.scan img{width:56px;height:56px;border-radius:6px;object-fit:cover}.good{color:var(--ok)}.badtx{color:var(--bad)}
-ul{margin:6px 0 0 18px;padding:0;color:var(--mut)}
-</style></head><body><main>
-<h1>DOUBT SCAN</h1>
-<div class="sub">A safety layer on a chest X-ray model: a shortlist with a stated miss budget. <span id="demo"></span></div>
-
-<div class="grid">
- <div class="card"><h2>RISK DIAL</h2>
-  <div class="row"><span>Allowed miss rate</span><b id="alphaV" class="big">10%</b></div>
-  <input id="alpha" type="range" min="2" max="30" value="10">
-  <div class="row mut"><span>STRICT</span><span>LENIENT</span></div>
-  <p class="mut">Setting: <b id="tv"></b> cutoff. A finding is listed when its score is at least this.</p>
-  <div class="row"><span>Hospital</span>
-   <select id="mode"><option value="test">Same hospital as calibration (test set)</option>
-   <option value="shift">New hospital, no fix</option><option value="recal">New hospital, recalibrated</option></select></div>
-  <div id="mrow" style="display:none;margin-top:10px"><div class="row"><span>Labeled scans from new hospital</span><b id="mV">100</b></div>
-   <input id="m" type="range" min="25" max="800" step="25" value="100"></div>
+/* Deck palette (black, white, greys, Arial) with a dark mode. Status uses fill vs stripes, not hue. */
+:root{--bg:#f0f0f0;--card:#fff;--ink:#000;--on:#fff;--mut:#595959;--soft:#a7a7a7;--line:#cecece;--track:#e6e6e6;--hover:#f6f6f6}
+[data-theme=dark]{--bg:#0b0b0b;--card:#141414;--ink:#f2f2f2;--on:#000;--mut:#a6a6a6;--soft:#6d6d6d;--line:#2a2a2a;--track:#262626;--hover:#1b1b1b}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{color-scheme:light}[data-theme=dark]{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Arial,Helvetica,sans-serif;transition:background .2s,color .2s}
+body::after{content:"";position:fixed;right:0;bottom:28px;width:14px;height:32px;background:var(--ink);pointer-events:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:12px 24px;flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;margin-right:auto}.brand b{font-size:18px;letter-spacing:.14em}
+.meta{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
+.seg{display:inline-flex;border:1px solid var(--line);background:var(--card)}
+.seg button{background:none;border:0;padding:7px 14px;font-size:12px;letter-spacing:.04em;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}.seg button:hover{background:var(--hover)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+.btn{background:var(--card);border:1px solid var(--line);padding:7px 14px;font-size:12px;letter-spacing:.04em}.btn:hover{background:var(--hover)}
+main{max-width:1160px;margin:auto;padding:24px 24px 72px}
+.banner{border:1px dashed var(--soft);color:var(--mut);padding:8px 14px;margin-bottom:16px;font-size:12px;letter-spacing:.04em}
+.card{background:var(--card);border:1px solid var(--line);padding:20px}
+.lab{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:0 0 12px}
+.big{font-size:44px;font-weight:700;line-height:1;letter-spacing:-.01em}.mut{color:var(--mut)}.soft{color:var(--soft)}
+.hero{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:16px;margin-bottom:16px}
+.stack{display:grid;gap:16px;align-content:start}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.dial{background:#000;color:#fff;border-color:var(--line);color-scheme:dark}.dial .lab{color:#a7a7a7}
+.dial svg{display:block;width:100%;max-width:300px;margin:0 auto}
+.dial .val{text-align:center;margin-top:-6px}.dial .val b{font-size:46px;line-height:1}
+.dial input[type=range]{accent-color:#fff}.dial .cap{color:#a7a7a7}
+.cap{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+input[type=range]{width:100%;accent-color:var(--ink);margin:10px 0 2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.1em;padding:3px 9px;border:1px solid var(--ink);text-transform:uppercase;white-space:nowrap}
+.tag.solid{background:var(--ink);color:var(--on)}
+.track{position:relative;height:10px;background:var(--track);margin:12px 0}
+.track i{display:block;height:100%;background:var(--ink);transition:width .25s}
+.track i.over{background:repeating-linear-gradient(45deg,var(--ink) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 1px var(--ink)}
+.track u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);box-shadow:0 0 0 1px var(--card);transform:translateX(-1px)}
+.legend{font-size:11px;color:var(--soft);margin-top:4px}
+.stackbar{display:flex;height:10px;background:var(--track);margin:14px 0}.stackbar i{display:block;height:100%;transition:width .25s}
+.pfrow,.shrow{display:grid;grid-template-columns:150px 1fr 54px 92px;gap:10px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line)}
+.shrow{grid-template-columns:210px 1fr 54px}
+.pfrow .track,.shrow .track{margin:8px 0}.nm{font-weight:700;font-size:13px}.val{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
+.n{font-size:11px;color:var(--soft)}.pfrow.weak .n{color:var(--ink);font-weight:700}
+.list{max-height:560px;overflow:auto;margin-top:12px}
+.scan{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.scan img{width:56px;height:56px;object-fit:cover;border:1px solid var(--line)}
+.id{font-size:11px;color:var(--soft);letter-spacing:.04em}.missed{font-size:12px;font-weight:700}
+.pill{display:inline-block;padding:1px 9px;font-size:12px;margin:2px 4px 2px 0;border:1px solid var(--line);color:var(--mut)}
+.pill.hit{background:var(--ink);border-color:var(--ink);color:var(--on)}
+.limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.limits .card b{display:block;font-size:22px;margin-bottom:8px}.limits p{margin:0;color:var(--mut)}
+code{background:var(--track);padding:0 4px}
+@media(max-width:900px){.hero,.two{grid-template-columns:1fr}.top{padding:12px 16px}main{padding:16px}}
+@media(max-width:560px){.tiles{grid-template-columns:1fr}.pfrow{grid-template-columns:110px 1fr 48px}.pfrow .n{display:none}.shrow{grid-template-columns:130px 1fr 48px}.seg{width:100%}.seg button{flex:1;padding:7px 4px}}
+</style></head><body>
+<header class="top">
+ <div class="brand"><b>DOUBT SCAN</b><span class="meta">Team Arcane · Next Horizon 2026 · HealthTech</span></div>
+ <div class="seg" id="modeSeg" role="group" aria-label="Hospital">
+  <button data-mode="test">Same hospital</button><button data-mode="shift">New hospital</button><button data-mode="recal">New hospital, recalibrated</button>
  </div>
- <div class="card"><h2>MISS RATE VS BUDGET</h2>
-  <div class="big" id="miss">-</div><div id="verdict"></div>
-  <p class="mut">Average share of true findings missed on the scans with at least one finding. Budget: <b id="bud"></b></p>
- </div>
- <div class="card"><h2>AUTO-TRIAGE</h2>
-  <div class="big" id="autoP">-</div><div class="mut">auto-resolved (shortlist of zero or one)</div>
-  <div class="bar" style="margin:12px 0"><i id="b1" style="background:var(--ok)"></i><i id="b2" style="background:var(--warn)"></i></div>
-  <div class="row"><span class="tag auto">AUTO-RESOLVED</span><span id="autoN"></span></div>
-  <div class="row" style="margin-top:6px"><span class="tag flag">FLAGGED FOR RADIOLOGIST</span><span id="flagN"></span></div>
-  <p class="mut" id="autoMiss"></p>
- </div>
-</div>
+ <button class="btn" id="theme" aria-label="Toggle dark mode">Dark</button>
+</header>
+<main>
+<div id="demo" class="banner" hidden></div>
 
-<div class="grid" style="margin-top:16px;grid-template-columns:1fr 1fr">
- <div class="card"><h2>PER-FINDING VIEW</h2>
-  <table id="pf"><tr><th>Finding</th><th>Scans</th><th>Missed</th><th></th></tr></table>
-  <p class="mut">The guarantee is on the average. Findings with few scans, or a miss rate above budget, are weaker.</p></div>
- <div class="card"><h2>SHORTLIST PER SCAN</h2><div id="scans"></div>
-  <p class="mut">Green chips are true findings the shortlist caught; grey are other listed findings. Heat overlays appear if <code>web/cam/&lt;id&gt;.png</code> exists.</p></div>
-</div>
+<section class="hero">
+ <div class="card dial">
+  <div class="lab">Risk dial</div>
+  <svg viewBox="0 0 240 180" aria-label="risk dial">
+   <circle cx="120" cy="110" r="86" fill="none" stroke="#fff" stroke-width="1.5"/><g id="ticks" stroke="#fff"></g>
+   <g id="needle"><line x1="120" y1="110" x2="120" y2="48" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+   <circle cx="120" cy="110" r="7" fill="#fff"/>
+   <text x="34" y="170" fill="#a7a7a7" font-size="9" letter-spacing="1.5">STRICT</text>
+   <text x="206" y="170" fill="#a7a7a7" font-size="9" letter-spacing="1.5" text-anchor="end">LENIENT</text>
+  </svg>
+  <div class="val"><b id="alphaV">10%</b><div class="cap">allowed miss rate</div></div>
+  <input id="alpha" type="range" min="2" max="30" value="10" aria-label="Allowed miss rate">
+  <div class="cap">The hospital sets the error budget · cutoff <b id="tv" style="color:#fff"></b></div>
+  <div id="mrow" hidden style="margin-top:16px;border-top:1px solid #333;padding-top:14px">
+   <div class="row"><span class="cap">Labeled scans from new hospital</span><b id="mV">100</b></div>
+   <input id="m" type="range" min="25" max="800" step="25" value="100" aria-label="Labeled scans from the new hospital">
+  </div>
+ </div>
 
-<div class="card" style="margin-top:16px"><h2>HONEST LIMITS</h2>
- <ul><li>The promise is about the <i>average</i> miss rate over scans from a hospital like the calibration data, not about any one scan.</li>
- <li>It assumes new scans look like the labeled calibration scans. A new hospital breaks that until it is recalibrated with its own labeled scans.</li>
- <li>Rare findings can be missed more often than the average. See the per-finding table and its scan counts.</li>
- <li>Labels come from radiologists and are themselves imperfect. This tool is decision support, not a diagnosis.</li></ul>
- <p class="mut" id="need"></p></div>
+ <div class="stack">
+  <div class="tiles">
+   <div class="card"><div class="lab">Miss rate vs budget</div>
+    <div class="big" id="miss">-</div><div id="verdict" style="margin-top:10px"></div>
+    <div id="missTrack"></div><div class="legend">Line = budget <b id="bud" class="mut"></b>. Striped = over budget.</div></div>
+   <div class="card"><div class="lab">Auto-triage</div>
+    <div class="big" id="autoP">-</div><div class="mut" style="margin-top:6px">auto-resolved (shortlist of 0 or 1)</div>
+    <div class="stackbar"><i id="b1" style="background:var(--ink)"></i><i id="b2" style="background:var(--soft)"></i></div>
+    <div class="row"><span class="tag solid">Auto</span><span id="autoN"></span></div>
+    <div class="row" style="margin-top:6px"><span class="tag">Flagged</span><span id="flagN"></span></div>
+    <p class="mut" id="autoMiss" style="margin:10px 0 0;font-size:12px"></p></div>
+  </div>
+  <div class="card"><div class="lab">Hospital-shift check</div>
+   <div id="shift"></div>
+   <div class="legend" style="margin-top:10px">Same budget, same held-out scans from the new hospital. One random draw per row; the promise holds on average.</div></div>
+ </div>
+</section>
+
+<section class="two">
+ <div class="card"><div class="lab">Per-finding view, weakest first</div><div id="pf"></div>
+  <div class="legend" style="margin-top:10px">The guarantee is on the average. Few scans or a miss rate above budget means weaker.</div></div>
+ <div class="card"><div class="row"><div class="lab" style="margin:0">Shortlist per scan</div>
+   <div class="seg" id="filtSeg"><button data-f="all">All</button><button data-f="auto">Auto</button><button data-f="flag">Flagged</button></div></div>
+  <div class="list" id="scans"></div>
+  <div class="legend" style="margin-top:10px">Black chips are true findings the shortlist caught. Heat overlays show if <code>web/cam/&lt;id&gt;.png</code> exists.</div></div>
+</section>
+
+<div class="lab" style="margin-top:28px">Honest limits</div>
+<section class="limits">
+ <div class="card"><b>01</b><p>The promise is about the average miss rate over scans from a hospital like the calibration data, not about any one scan.</p></div>
+ <div class="card"><b>02</b><p>It assumes new scans look like the labeled calibration scans. A new hospital breaks that until it is recalibrated.</p></div>
+ <div class="card"><b>03</b><p>Rare findings can be missed more often than the average. Check the per-finding view and its scan counts.</p></div>
+ <div class="card"><b>04</b><p>Labels come from radiologists and are imperfect. This is decision support, not a diagnosis.</p></div>
+</section>
+<p class="soft" id="need" style="margin-top:20px"></p>
 </main>
 <script src="data.js"></script>
 <script>
-const D=window.DATA,$=s=>document.querySelector(s),pct=x=>(100*x).toFixed(1)+"%";
+const D=window.DATA,L=D.labels,K=L.length,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const pct=x=>(100*x).toFixed(1)+"%";let mode="test",filt="all";
+// theme
+const root=document.documentElement;
+function setTheme(t){root.dataset.theme=t;$("#theme").textContent=t==="dark"?"Light":"Dark";try{localStorage.setItem("ds-theme",t)}catch(e){}}
+$("#theme").addEventListener("click",()=>setTheme(root.dataset.theme==="dark"?"light":"dark"));
+setTheme(root.dataset.theme||"light");
+// dial ticks, -135..135 degrees as on the cover slide
+$("#ticks").innerHTML=Array.from({length:11},(_,i)=>{const a=(-135+i*27)*Math.PI/180,big=i%5===0,r1=big?64:70,r2=80;
+ const x=r=>(120+r*Math.sin(a)).toFixed(1),y=r=>(110-r*Math.cos(a)).toFixed(1);
+ return `<line x1="${x(r1)}" y1="${y(r1)}" x2="${x(r2)}" y2="${y(r2)}" stroke-width="${big?2:1}"/>`}).join("");
+$("#needle").style.cssText="transition:transform .25s ease;transform-origin:120px 110px";
+// same rule as doubtscan/crc.py
 function loss(S,Y,t){let pos=0,hit=0;for(let k=0;k<S.length;k++)if(Y[k]){pos++;if(S[k]>=t)hit++}return 1-hit/pos}
-function calibrate(S,Y,a){ // same rule as doubtscan/crc.py
+function calibrate(S,Y,a){
  const idx=[];for(let i=0;i<S.length;i++)if(Y[i].some(v=>v))idx.push(i);const n=idx.length;
  const ok=g=>{const t=1-g/1000;let s=0;for(const i of idx)s+=loss(S[i],Y[i],t);return (s+1)/(n+1)<=a};
  let lo=0,hi=1000;while(lo<hi){const mid=(lo+hi)>>1;ok(mid)?hi=mid:lo=mid+1}return 1-lo/1000}
-function split(){const a=+$("#alpha").value/100,mode=$("#mode").value,m=+$("#m").value;
- let t,ev;const c=D.cal,te=D.test,sh=D.shift;
- if(mode==="recal"){t=calibrate(sh.S.slice(0,m),sh.Y.slice(0,m),a);ev={S:sh.S.slice(m),Y:sh.Y.slice(m),ids:sh.ids.slice(m)}}
- else{t=calibrate(c.S,c.Y,a);ev=mode==="test"?te:sh}
- return{a,t,ev}}
-function render(){
- $("#mrow").style.display=$("#mode").value==="recal"?"block":"none";
- $("#mV").textContent=$("#m").value;$("#alphaV").textContent=$("#alpha").value+"%";
- const {a,t,ev}=split(),n=ev.S.length;let sm=0,nh=0,auto=0,am=0,an=0;
- const L=D.labels,K=L.length,pos=Array(K).fill(0),miss=Array(K).fill(0);
- for(let i=0;i<n;i++){const S=ev.S[i],Y=ev.Y[i];let sz=0,has=Y.some(v=>v);
+const cache=new Map(),srcT=a=>{if(!cache.has(a))cache.set(a,calibrate(D.cal.S,D.cal.Y,a));return cache.get(a)};
+function stats(ev,t){const n=ev.S.length;let sm=0,nh=0,auto=0,am=0,an=0;const pos=Array(K).fill(0),miss=Array(K).fill(0);
+ for(let i=0;i<n;i++){const S=ev.S[i],Y=ev.Y[i];let sz=0;
   for(let k=0;k<K;k++){if(S[k]>=t)sz++;if(Y[k]){pos[k]++;if(S[k]<t)miss[k]++}}
-  if(sz<=1)auto++;if(has){const l=loss(S,Y,t);sm+=l;nh++;if(sz<=1){am+=l;an++}}}
- const ms=sm/nh;$("#tv").textContent=t.toFixed(3);$("#bud").textContent=pct(a);
- $("#miss").textContent=pct(ms);$("#miss").className="big "+(ms<=a+0.01?"good":"badtx");
- $("#verdict").innerHTML=ms<=a+0.01?'<span class="tag auto">WITHIN BUDGET</span>':'<span class="tag flag" style="background:#4a1a20;color:var(--bad)">OVER BUDGET: this hospital needs recalibration</span>';
- $("#autoP").textContent=pct(auto/n);$("#b1").style.width=100*auto/n+"%";$("#b2").style.width=100*(n-auto)/n+"%";
- $("#autoN").textContent=auto+" scans";$("#flagN").textContent=(n-auto)+" scans";
- $("#autoMiss").textContent=an?"Miss rate among auto-resolved scans that had a finding: "+pct(am/an):"";
- $("#pf").innerHTML="<tr><th>Finding</th><th>Scans</th><th>Missed</th><th></th></tr>"+L.map((l,k)=>{const r=pos[k]?miss[k]/pos[k]:0,weak=pos[k]<30||r>a+0.05;
-  return `<tr><td>${l}</td><td>${pos[k]}</td><td class="${weak?"badtx":""}">${pos[k]?pct(r):"-"}</td><td>${pos[k]<30?"few scans":r>a+0.05?"weaker":""}</td></tr>`}).join("");
- let h="";for(let i=0;i<Math.min(25,n);i++){const S=ev.S[i],Y=ev.Y[i],chips=[];
-  for(let k=0;k<K;k++)if(S[k]>=t)chips.push(`<span class="pill ${Y[k]?"hit":""}">${L[k]}</span>`);
-  const mi=[];for(let k=0;k<K;k++)if(Y[k]&&S[k]<t)mi.push(L[k]);
-  h+=`<div class="scan"><img src="cam/${ev.ids[i]}.png" onerror="this.style.display='none'"><div style="flex:1"><div class="mut">${ev.ids[i]}</div>${chips.join("")||'<span class="mut">no finding listed</span>'}${mi.length?`<div class="badtx">missed: ${mi.join(", ")}</div>`:""}</div>
-  <span class="tag ${chips.length<=1?"auto":"flag"}">${chips.length<=1?"AUTO":"FLAG"}</span></div>`}
- $("#scans").innerHTML=h}
-$("#demo").textContent=D.report.demo?"(DEMO: synthetic scores, not real patients)":"";
+  if(sz<=1)auto++;if(Y.some(v=>v)){const l=loss(S,Y,t);sm+=l;nh++;if(sz<=1){am+=l;an++}}}
+ return{n,ms:nh?sm/nh:0,auto,am,an,pos,miss}}
+function track(v,a,max){const w=Math.min(v/max,1)*100,b=Math.min(a/max,1)*100;
+ return `<div class="track"><i class="${v>a+0.01?"over":""}" style="width:${w}%"></i><u style="left:${b}%"></u></div>`}
+function render(){
+ const aPct=+$("#alpha").value,a=aPct/100,m=+$("#m").value,sh=D.shift;
+ $("#alphaV").textContent=aPct+"%";$("#needle").style.transform=`rotate(${-135+(aPct-2)/28*270}deg)`;
+ $$("#modeSeg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
+ $$("#filtSeg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.f===filt)));
+ $("#mrow").hidden=mode!=="recal";$("#mV").textContent=m;
+ let t,ev;
+ if(mode==="recal"){t=calibrate(sh.S.slice(0,m),sh.Y.slice(0,m),a);ev={S:sh.S.slice(m),Y:sh.Y.slice(m),ids:sh.ids.slice(m)}}
+ else{t=srcT(a);ev=mode==="test"?D.test:sh}
+ const st=stats(ev,t);$("#tv").textContent=t.toFixed(3);$("#bud").textContent=pct(a);
+ // miss tile
+ $("#miss").textContent=pct(st.ms);
+ $("#verdict").innerHTML=st.ms<=a+0.01?'<span class="tag">Within budget</span>':'<span class="tag solid">Over budget: recalibrate</span>';
+ $("#missTrack").innerHTML=track(st.ms,a,Math.max(.4,st.ms*1.15,a*1.3));
+ // triage tile
+ $("#autoP").textContent=pct(st.auto/st.n);$("#b1").style.width=100*st.auto/st.n+"%";$("#b2").style.width=100*(st.n-st.auto)/st.n+"%";
+ $("#autoN").textContent=st.auto+" scans";$("#flagN").textContent=(st.n-st.auto)+" scans";
+ $("#autoMiss").textContent=st.an?"Miss rate among auto-resolved scans with a finding: "+pct(st.am/st.an):"";
+ // shift check: fixed held-out tail so every row is comparable
+ const sizes=[50,100,200,400,800].filter(x=>x<=sh.S.length/2),hold=Math.max(0,...sizes),evh={S:sh.S.slice(hold),Y:sh.Y.slice(hold)};
+ const rows=[["No fix, source cutoff",stats(evh,srcT(a)).ms],...sizes.map(x=>[`Recalibrated, ${x} labeled scans`,stats(evh,calibrate(sh.S.slice(0,x),sh.Y.slice(0,x),a)).ms])];
+ const mx=Math.max(.4,a*1.3,...rows.map(r=>r[1]*1.1));
+ $("#shift").innerHTML=rows.map(r=>`<div class="shrow"><div class="nm">${r[0]}</div>${track(r[1],a,mx)}<div class="val">${pct(r[1])}</div></div>`).join("");
+ // per-finding
+ const pf=L.map((l,k)=>({l,n:st.pos[k],r:st.pos[k]?st.miss[k]/st.pos[k]:null})).sort((x,y)=>(y.r??-1)-(x.r??-1));
+ const pm=Math.max(.4,a*1.3,...pf.map(r=>(r.r||0)*1.1));
+ $("#pf").innerHTML=pf.map(r=>{const weak=r.n<30||(r.r!==null&&r.r>a+.05);
+  return `<div class="pfrow ${weak?"weak":""}"><div class="nm">${r.l}</div>${r.r===null?'<div class="track"></div>':track(r.r,a,pm)}<div class="val">${r.r===null?"-":pct(r.r)}</div><div class="n">${r.n} scans${r.n<30?" · few":r.r>a+.05?" · weaker":""}</div></div>`}).join("");
+ // shortlist
+ const items=[];for(let i=0;i<Math.min(300,ev.S.length)&&items.length<40;i++){const S=ev.S[i],Y=ev.Y[i],chips=[],mi=[];
+  for(let k=0;k<K;k++){if(S[k]>=t)chips.push(`<span class="pill ${Y[k]?"hit":""}">${L[k]}</span>`);if(Y[k]&&S[k]<t)mi.push(L[k])}
+  const au=chips.length<=1;if((filt==="auto"&&!au)||(filt==="flag"&&au))continue;
+  items.push(`<div class="scan"><img src="cam/${ev.ids[i]}.png" alt="" onerror="this.style.display='none'"><div style="flex:1"><div class="id">${ev.ids[i]}</div>${chips.join("")||'<span class="soft">no finding listed</span>'}${mi.length?`<div class="missed">missed: ${mi.join(", ")}</div>`:""}</div><span class="tag ${au?"solid":""}">${au?"Auto":"Flag"}</span></div>`)}
+ $("#scans").innerHTML=items.join("")||'<p class="soft">No scans in this view.</p>'}
+$("#demo").hidden=!D.report.demo;$("#demo").textContent="DEMO: synthetic scores, not real patients.";
 $("#need").textContent=D.report.need10?`At a 10% budget, about ${D.report.need10} labeled scans from a new hospital were enough in our runs.`:"";
-["alpha","mode","m"].forEach(i=>$("#"+i).addEventListener("input",render));render();
+$$("#modeSeg button").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.mode;render()}));
+$$("#filtSeg button").forEach(b=>b.addEventListener("click",()=>{filt=b.dataset.f;render()}));
+["alpha","m"].forEach(i=>$("#"+i).addEventListener("input",render));render();
 </script></body></html>
