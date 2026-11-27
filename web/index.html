@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doubt Scan</title>
+<style>
+:root{--bg:#0b0f14;--card:#121923;--line:#223042;--tx:#e6edf5;--mut:#8ba0b5;--ok:#3ddc97;--warn:#ffb84d;--bad:#ff5d6c;--acc:#5ab0ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:24px}h1{margin:0;font-size:28px;letter-spacing:.08em}
+.sub{color:var(--mut);margin:2px 0 20px}.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+h2{margin:0 0 10px;font-size:12px;letter-spacing:.14em;color:var(--mut);font-weight:600}
+.big{font-size:34px;font-weight:700}.mut{color:var(--mut)}.row{display:flex;justify-content:space-between;gap:12px}
+input[type=range]{width:100%;accent-color:var(--acc)}select{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;display:flex}.bar i{display:block;height:100%}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line);font-size:13px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;margin:1px 3px 1px 0;background:#1d2a3a}
+.pill.hit{background:#14452f;color:var(--ok)}.tag{font-size:11px;padding:2px 8px;border-radius:5px;font-weight:700}
+.auto{background:#14452f;color:var(--ok)}.flag{background:#4a3410;color:var(--warn)}
+.scan{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.scan img{width:56px;height:56px;border-radius:6px;object-fit:cover}.good{color:var(--ok)}.badtx{color:var(--bad)}
+ul{margin:6px 0 0 18px;padding:0;color:var(--mut)}
+</style></head><body><main>
+<h1>DOUBT SCAN</h1>
+<div class="sub">A safety layer on a chest X-ray model: a shortlist with a stated miss budget. <span id="demo"></span></div>
+
+<div class="grid">
+ <div class="card"><h2>RISK DIAL</h2>
+  <div class="row"><span>Allowed miss rate</span><b id="alphaV" class="big">10%</b></div>
+  <input id="alpha" type="range" min="2" max="30" value="10">
+  <div class="row mut"><span>STRICT</span><span>LENIENT</span></div>
+  <p class="mut">Setting: <b id="tv"></b> cutoff. A finding is listed when its score is at least this.</p>
+  <div class="row"><span>Hospital</span>
+   <select id="mode"><option value="test">Same hospital as calibration (test set)</option>
+   <option value="shift">New hospital, no fix</option><option value="recal">New hospital, recalibrated</option></select></div>
+  <div id="mrow" style="display:none;margin-top:10px"><div class="row"><span>Labeled scans from new hospital</span><b id="mV">100</b></div>
+   <input id="m" type="range" min="25" max="800" step="25" value="100"></div>
+ </div>
+ <div class="card"><h2>MISS RATE VS BUDGET</h2>
+  <div class="big" id="miss">-</div><div id="verdict"></div>
+  <p class="mut">Average share of true findings missed on the scans with at least one finding. Budget: <b id="bud"></b></p>
+ </div>
+ <div class="card"><h2>AUTO-TRIAGE</h2>
+  <div class="big" id="autoP">-</div><div class="mut">auto-resolved (shortlist of zero or one)</div>
+  <div class="bar" style="margin:12px 0"><i id="b1" style="background:var(--ok)"></i><i id="b2" style="background:var(--warn)"></i></div>
+  <div class="row"><span class="tag auto">AUTO-RESOLVED</span><span id="autoN"></span></div>
+  <div class="row" style="margin-top:6px"><span class="tag flag">FLAGGED FOR RADIOLOGIST</span><span id="flagN"></span></div>
+  <p class="mut" id="autoMiss"></p>
+ </div>
+</div>
+
+<div class="grid" style="margin-top:16px;grid-template-columns:1fr 1fr">
+ <div class="card"><h2>PER-FINDING VIEW</h2>
+  <table id="pf"><tr><th>Finding</th><th>Scans</th><th>Missed</th><th></th></tr></table>
+  <p class="mut">The guarantee is on the average. Findings with few scans, or a miss rate above budget, are weaker.</p></div>
+ <div class="card"><h2>SHORTLIST PER SCAN</h2><div id="scans"></div>
+  <p class="mut">Green chips are true findings the shortlist caught; grey are other listed findings. Heat overlays appear if <code>web/cam/&lt;id&gt;.png</code> exists.</p></div>
+</div>
+
+<div class="card" style="margin-top:16px"><h2>HONEST LIMITS</h2>
+ <ul><li>The promise is about the <i>average</i> miss rate over scans from a hospital like the calibration data, not about any one scan.</li>
+ <li>It assumes new scans look like the labeled calibration scans. A new hospital breaks that until it is recalibrated with its own labeled scans.</li>
+ <li>Rare findings can be missed more often than the average. See the per-finding table and its scan counts.</li>
+ <li>Labels come from radiologists and are themselves imperfect. This tool is decision support, not a diagnosis.</li></ul>
+ <p class="mut" id="need"></p></div>
+</main>
+<script src="data.js"></script>
+<script>
+const D=window.DATA,$=s=>document.querySelector(s),pct=x=>(100*x).toFixed(1)+"%";
+function loss(S,Y,t){let pos=0,hit=0;for(let k=0;k<S.length;k++)if(Y[k]){pos++;if(S[k]>=t)hit++}return 1-hit/pos}
+function calibrate(S,Y,a){ // same rule as doubtscan/crc.py
+ const idx=[];for(let i=0;i<S.length;i++)if(Y[i].some(v=>v))idx.push(i);const n=idx.length;
+ const ok=g=>{const t=1-g/1000;let s=0;for(const i of idx)s+=loss(S[i],Y[i],t);return (s+1)/(n+1)<=a};
+ let lo=0,hi=1000;while(lo<hi){const mid=(lo+hi)>>1;ok(mid)?hi=mid:lo=mid+1}return 1-lo/1000}
+function split(){const a=+$("#alpha").value/100,mode=$("#mode").value,m=+$("#m").value;
+ let t,ev;const c=D.cal,te=D.test,sh=D.shift;
+ if(mode==="recal"){t=calibrate(sh.S.slice(0,m),sh.Y.slice(0,m),a);ev={S:sh.S.slice(m),Y:sh.Y.slice(m),ids:sh.ids.slice(m)}}
+ else{t=calibrate(c.S,c.Y,a);ev=mode==="test"?te:sh}
+ return{a,t,ev}}
+function render(){
+ $("#mrow").style.display=$("#mode").value==="recal"?"block":"none";
+ $("#mV").textContent=$("#m").value;$("#alphaV").textContent=$("#alpha").value+"%";
+ const {a,t,ev}=split(),n=ev.S.length;let sm=0,nh=0,auto=0,am=0,an=0;
+ const L=D.labels,K=L.length,pos=Array(K).fill(0),miss=Array(K).fill(0);
+ for(let i=0;i<n;i++){const S=ev.S[i],Y=ev.Y[i];let sz=0,has=Y.some(v=>v);
+  for(let k=0;k<K;k++){if(S[k]>=t)sz++;if(Y[k]){pos[k]++;if(S[k]<t)miss[k]++}}
+  if(sz<=1)auto++;if(has){const l=loss(S,Y,t);sm+=l;nh++;if(sz<=1){am+=l;an++}}}
+ const ms=sm/nh;$("#tv").textContent=t.toFixed(3);$("#bud").textContent=pct(a);
+ $("#miss").textContent=pct(ms);$("#miss").className="big "+(ms<=a+0.01?"good":"badtx");
+ $("#verdict").innerHTML=ms<=a+0.01?'<span class="tag auto">WITHIN BUDGET</span>':'<span class="tag flag" style="background:#4a1a20;color:var(--bad)">OVER BUDGET: this hospital needs recalibration</span>';
+ $("#autoP").textContent=pct(auto/n);$("#b1").style.width=100*auto/n+"%";$("#b2").style.width=100*(n-auto)/n+"%";
+ $("#autoN").textContent=auto+" scans";$("#flagN").textContent=(n-auto)+" scans";
+ $("#autoMiss").textContent=an?"Miss rate among auto-resolved scans that had a finding: "+pct(am/an):"";
+ $("#pf").innerHTML="<tr><th>Finding</th><th>Scans</th><th>Missed</th><th></th></tr>"+L.map((l,k)=>{const r=pos[k]?miss[k]/pos[k]:0,weak=pos[k]<30||r>a+0.05;
+  return `<tr><td>${l}</td><td>${pos[k]}</td><td class="${weak?"badtx":""}">${pos[k]?pct(r):"-"}</td><td>${pos[k]<30?"few scans":r>a+0.05?"weaker":""}</td></tr>`}).join("");
+ let h="";for(let i=0;i<Math.min(25,n);i++){const S=ev.S[i],Y=ev.Y[i],chips=[];
+  for(let k=0;k<K;k++)if(S[k]>=t)chips.push(`<span class="pill ${Y[k]?"hit":""}">${L[k]}</span>`);
+  const mi=[];for(let k=0;k<K;k++)if(Y[k]&&S[k]<t)mi.push(L[k]);
+  h+=`<div class="scan"><img src="cam/${ev.ids[i]}.png" onerror="this.style.display='none'"><div style="flex:1"><div class="mut">${ev.ids[i]}</div>${chips.join("")||'<span class="mut">no finding listed</span>'}${mi.length?`<div class="badtx">missed: ${mi.join(", ")}</div>`:""}</div>
+  <span class="tag ${chips.length<=1?"auto":"flag"}">${chips.length<=1?"AUTO":"FLAG"}</span></div>`}
+ $("#scans").innerHTML=h}
+$("#demo").textContent=D.report.demo?"(DEMO: synthetic scores, not real patients)":"";
+$("#need").textContent=D.report.need10?`At a 10% budget, about ${D.report.need10} labeled scans from a new hospital were enough in our runs.`:"";
+["alpha","mode","m"].forEach(i=>$("#"+i).addEventListener("input",render));render();
+</script></body></html>
